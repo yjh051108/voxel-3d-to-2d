@@ -1,0 +1,12 @@
+=== FF 自由生成乡村小屋（结构不变量） ===
+FF-A1 : blocks=0 float=0 floor=0 floorConnected=True pockets=0 hasTall=False maxY=0
+FF-A2 : blocks=71 float=12 floor=15 floorConnected=True pockets=0 hasTall=True maxY=5
+FF-B1 : layers=0 blocks=0 float=0 floor=0 floorConnected=True pockets=0 hasTall=False maxY=0 flip=0
+FF-B2 : layers=8 blocks=0 float=0 floor=0 floorConnected=True pockets=0 hasTall=False maxY=0 flip=0
+=== FF-C 自由小屋三视图一致性 ===
+FF-C1 : cells=(0,0,0) viol=(0,0,0)
+FF-C2 : cells=(0,0,0) viol=(0,0,0)
+=== GRAV 重力物理 ===
+GRAV-A1 : blocks=10 iou=1 recall=1 precision=1 extra=0
+GRAV-B1 : layers=8 blocks=10 iou=1 recall=1 precision=1 extra=0 flip=0
+

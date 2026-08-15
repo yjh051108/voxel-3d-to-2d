@@ -1,0 +1,14 @@
+=== ROT 旋转 (公式 (x,y,z)->(7-z,y,x)) ===
+ROT-A1 : coords=80 iou=1 recall=1 precision=1 struct=1.0 extra=0
+ROT-A2 : coords=80 iou=1 recall=1 precision=1 struct=1.0 extra=0
+ROT-B1 : layers=8 iou=1 recall=1 precision=1 struct=1.0 extra=0 flip=0
+ROT-B2 : layers=8 iou=1 recall=1 precision=1 struct=1.0 extra=0 flip=0
+=== ST 空心塔+螺旋楼梯 (无数量提示) ===
+ST-A1 : coords=127 iou=1 recall=1 precision=1 stairs=0.6667 hollow=1 extra=0
+ST-A2 : coords=127 iou=1 recall=1 precision=1 stairs=0.6667 hollow=1 extra=0
+ST-B1 : layers=8 iou=1 recall=1 precision=1 stairs=0.6667 hollow=1 extra=0 flip=0
+ST-B2 : layers=8 iou=1 recall=1 precision=1 stairs=0.6667 hollow=1 extra=0 flip=0
+=== C2 小屋+烟囱柱三视图 ===
+C2-1 : avg=1 top=1 front=1 side=1 violTop=0 violFront=0 violSide=0 pillarTop=True pillarFront=True pillarSide=True
+C2-2 : avg=1 top=1 front=1 side=1 violTop=0 violFront=0 violSide=0 pillarTop=True pillarFront=True pillarSide=True
+

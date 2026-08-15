@@ -1,0 +1,86 @@
+{
+  "FF-B1": {
+    "flip": 0,
+    "blocks": 0,
+    "pockets": 0,
+    "floorCells": 0,
+    "layers": 0,
+    "floorConnected": true,
+    "hasTall": false,
+    "tag": "FF-B1",
+    "float": 0,
+    "maxY": 0
+  },
+  "FF-A1": {
+    "blocks": 0,
+    "pockets": 0,
+    "floorCells": 0,
+    "floorConnected": true,
+    "hasTall": false,
+    "tag": "FF-A1",
+    "float": 0,
+    "maxY": 0
+  },
+  "FF-C2": {
+    "violF": 0,
+    "violT": 0,
+    "sideCells": 0,
+    "rawLen": 663,
+    "tag": "FF-C2",
+    "frontCells": 0,
+    "topCells": 0,
+    "violS": 0
+  },
+  "FF-A2": {
+    "blocks": 71,
+    "pockets": 0,
+    "floorCells": 15,
+    "floorConnected": true,
+    "hasTall": true,
+    "tag": "FF-A2",
+    "float": 12,
+    "maxY": 5
+  },
+  "FF-B2": {
+    "flip": 0,
+    "blocks": 0,
+    "pockets": 0,
+    "floorCells": 0,
+    "layers": 8,
+    "floorConnected": true,
+    "hasTall": false,
+    "tag": "FF-B2",
+    "float": 0,
+    "maxY": 0
+  },
+  "GRAV-B1": {
+    "extra": 0,
+    "blocks": 10,
+    "gt": 10,
+    "flip": 0,
+    "precision": 1.0,
+    "tag": "GRAV-B1",
+    "iou": 1.0,
+    "layers": 8,
+    "recall": 1.0
+  },
+  "GRAV-A1": {
+    "recall": 1.0,
+    "extra": 0,
+    "precision": 1.0,
+    "blocks": 10,
+    "gt": 10,
+    "tag": "GRAV-A1",
+    "iou": 1.0
+  },
+  "FF-C1": {
+    "violF": 0,
+    "violT": 0,
+    "sideCells": 0,
+    "rawLen": 648,
+    "tag": "FF-C1",
+    "frontCells": 0,
+    "topCells": 0,
+    "violS": 0
+  }
+}

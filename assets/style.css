@@ -1,0 +1,130 @@
+/* voxel-3d-to-2d 站点样式 */
+:root {
+  --ink: #1a1a1a;
+  --muted: #666;
+  --accent: #1a5fb4;
+  --accent-soft: #eaf2fb;
+  --line: #d8d8d8;
+  --bg: #ffffff;
+  --code-bg: #f5f5f5;
+  --grid-fill: #2f6f4f;
+  --grid-empty: #eef0f2;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--bg);
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, Georgia, serif;
+  font-size: 17px;
+  line-height: 1.85;
+}
+.container { max-width: 840px; margin: 0 auto; padding: 0 22px; }
+header.site {
+  border-bottom: 1px solid var(--line);
+  padding: 18px 0;
+  margin-bottom: 28px;
+}
+header.site .container {
+  display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap;
+}
+header.site .brand { font-size: 19px; font-weight: 700; color: var(--accent); text-decoration: none; }
+header.site nav a { color: var(--muted); text-decoration: none; font-size: 15px; margin-right: 14px; }
+header.site nav a:hover { color: var(--accent); }
+
+/* ---- 博客页 ---- */
+article.blog h1 { font-size: 30px; line-height: 1.4; margin: 8px 0 6px; }
+article.blog .meta { color: var(--muted); font-size: 14px; margin-bottom: 26px; }
+article.blog h2 { font-size: 22px; margin-top: 42px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+article.blog h3 { font-size: 18px; margin-top: 30px; }
+article.blog p { margin: 14px 0; }
+article.blog ul, article.blog ol { padding-left: 26px; }
+article.blog li { margin: 6px 0; }
+
+/* ---- 论文页 ---- */
+.paper-title { text-align: center; margin: 30px 0 8px; }
+.paper-title h1 { font-size: 26px; line-height: 1.5; margin: 0 0 6px; }
+.paper-title .sub { font-size: 16px; color: var(--muted); }
+.paper-title .meta { color: var(--muted); font-size: 14px; margin: 10px 0 26px; }
+.abstract {
+  background: var(--accent-soft);
+  border: 1px solid #cfe0f5;
+  border-radius: 8px;
+  padding: 18px 22px;
+  margin: 26px 0;
+  font-size: 15.5px;
+}
+.abstract h3 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }
+.abstract p { margin: 8px 0; }
+.kw { margin: 14px 0 30px; font-size: 14.5px; color: var(--muted); }
+section.paper h2 { font-size: 20px; margin-top: 44px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+section.paper h3 { font-size: 17px; margin-top: 28px; }
+section.paper p { margin: 12px 0; text-align: justify; }
+section.paper ul, section.paper ol { padding-left: 26px; }
+section.paper li { margin: 6px 0; }
+
+table.data {
+  border-collapse: collapse;
+  margin: 16px auto;
+  font-size: 14px;
+  width: 100%;
+}
+table.data th, table.data td { border: 1px solid var(--line); padding: 7px 10px; text-align: center; }
+table.data th { background: #f2f2f2; font-weight: 700; }
+table.data td.l { text-align: left; }
+.pass { color: #1d7a3f; font-weight: 700; }
+.fail { color: #b3261e; font-weight: 700; }
+.mid { color: #b07d00; font-weight: 700; }
+
+pre, code {
+  font-family: "Cascadia Mono", Consolas, "JetBrains Mono", monospace;
+  background: var(--code-bg);
+}
+code { font-size: 0.86em; padding: 1px 5px; border-radius: 4px; }
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.5;
+}
+pre code { background: none; padding: 0; }
+
+figure { margin: 26px 0; text-align: center; }
+figure figcaption { font-size: 13.5px; color: var(--muted); margin-top: 8px; }
+.griddemo { display: inline-block; margin: 0 14px; vertical-align: top; }
+.griddemo .gtitle { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.grow { display: flex; }
+.gcell { width: 26px; height: 26px; border: 1px solid #ccc; }
+.gcell.f { background: var(--grid-fill); }
+.gcell.e { background: var(--grid-empty); }
+.gcell.r { background: var(--accent); }
+
+footer.site {
+  border-top: 1px solid var(--line);
+  margin-top: 60px;
+  padding: 20px 0 34px;
+  color: var(--muted);
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.refs { font-size: 14.5px; }
+.refs li { margin: 8px 0; }
+.notice {
+  background: #fff8e6;
+  border: 1px solid #ead9a8;
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 14px;
+  margin: 16px 0;
+}
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  article.blog h1 { font-size: 24px; }
+  .paper-title h1 { font-size: 21px; }
+  .gcell { width: 20px; height: 20px; }
+}

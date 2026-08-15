@@ -1,0 +1,12 @@
+=== A 基线 (直接输出 3D 坐标) ===
+A1 : coords=80 iou=1 struct=1.0 floor=1 roof=1 wall=1 door=1 hollow=1 extra=0
+A2 : coords=80 iou=1 struct=1.0 floor=1 roof=1 wall=1 door=1 hollow=1 extra=0
+A3 : coords=80 iou=1 struct=1.0 floor=1 roof=1 wall=1 door=1 hollow=1 extra=0
+=== B Y切片 (2D 网格堆叠) ===
+B1 : layers=8 iou=1 struct=1.0 floor=1 roof=1 wall=1 door=1 hollow=1 extra=0 flip=0
+B2 : layers=8 iou=1 struct=1.0 floor=1 roof=1 wall=1 door=1 hollow=1 extra=0 flip=0
+B3 : layers=8 iou=1 struct=1.0 floor=1 roof=1 wall=1 door=1 hollow=1 extra=0 flip=0
+=== C 三视图 ===
+C1 : avg=0.5867 top=0.36 front=0.65 side=0.75 violTop=0/9 violFront=0/13 violSide=0/15 doorAgree=False
+C2 : avg=0.5867 top=0.36 front=0.65 side=0.75 violTop=0/9 violFront=0/13 violSide=0/15 doorAgree=False
+

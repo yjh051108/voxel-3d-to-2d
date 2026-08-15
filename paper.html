@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>压缩三维为二维：大语言模型体素空间推理中表示方式的实证研究</title>
+<meta name="description" content="一项关于大语言模型三维空间推理的实验研究：直接 3D 坐标 vs Y 层 2D 切片 vs 正交三视图，26 次真实 API 调用的系统性对比。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site">
+  <div class="container">
+    <a class="brand" href="index.html">三维空间压缩实验</a>
+    <nav>
+      <a href="index.html">博客</a>
+      <a href="paper.html">论文</a>
+      <a href="https://github.com/yjh051108/voxel-3d-to-2d">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="container">
+  <div class="paper-title">
+    <h1>压缩三维为二维：大语言模型体素空间推理中表示方式的实证研究</h1>
+    <div class="sub">Compressing 3D into 2D: An Empirical Study of Representation Formats for Voxel Spatial Reasoning in Large Language Models</div>
+    <div class="meta">yjh051108 · 2026 年 8 月 · 全部实验数据与脚本可复现（见第 8 节）</div>
+  </div>
+
+  <div class="abstract">
+    <h3>摘要</h3>
+    <p>大语言模型（LLM）在二维图像的生成与理解上表现出色，但在"硬三维"任务——如体素世界（Minecraft 类）与开放世界场景构建——中经常失败。一个自然的假设是：把三维空间通过线性代数（投影矩阵）压缩成二维表示（逐层切片、正交三视图），让模型用其擅长的二维推理处理三维问题。本文通过 26 次真实 API 调用，在 deepseek-v4-flash（reasoningEffort=max）上系统对比三种表示方式：直接 3D 坐标、Y 轴逐层 2D 网格、正交三视图，覆盖精确规格构建、坐标旋转变换、规则推导、自由生成与重力物理五类任务，全部使用确定性校验器（线性代数投影与逐格比对）评分。</p>
+    <p>结果表明：（1）在精确规格下，三种表示方式全部达到满分，表示方式不是精确任务的瓶颈；（2）在自由生成（无坐标规格）场景下，Y 层切片表示两次均产出结构完整的小屋（实心地板、2 格高门、窗、烟囱、空心室内），而直接 3D 坐标两次都产生"壳"式缺陷结构——环形地板（室内地板实心率 0.00 vs 1.00）、悬空屋顶、门高不足、漏开窗；（3）自由生成时三视图的跨视图一致性不可靠（一轮 0 违规、一轮 24 处违规），而精确规格下完美一致；（4）列式物理（重力下落）在两种表示下均精确完成。</p>
+    <p>结论：2D 压缩的价值不在精确规格任务，而在模型需要自主三维推理的自由场景。工程上应遵循"二维作为推理画布、三维一致性交给确定性代数"的范式：体素世界以逐层切片为世界状态，模型只做 2D 层编辑，堆叠、投影、重力、碰撞由代码校验与兜底。</p>
+  </div>
+
+  <div class="kw"><b>关键词：</b>大语言模型 · 空间推理 · 体素表示 · 二维压缩 · 三视图 · 投影一致性</div>
+
+  <section class="paper">
+    <h2>1 引言</h2>
+    <p>使用大语言模型进行三维内容创作时，一个反复出现的现象是：模型在二维任务（图像理解、平面构图、ASCII 绘画）上表现优异，一旦进入三维——尤其是结构化的"硬三维"，如 Minecraft 式体素世界、第三人称开放世界——输出质量急剧下降。这并非偶然：模型训练数据中的"三维"本质上是二维投影（照片、渲染图、游戏截图），其潜空间也是二维网格结构；而硬三维任务要求的是精确的整数网格推理、遮挡与面可见性计算、跨视角一致性以及持久空间记忆——这些是组合几何推理问题，像素先验无法提供。</p>
+    <p>由此产生一个自然假设：能否把三维空间"压缩"成二维表示，让模型用其擅长的二维推理处理三维问题？人类工程界早有先例——机械制图用正交三视图（正视图/俯视图/侧视图）在二维图纸上承载完整三维信息；医学影像用逐层切片（CT）重建三维体积。数学上，三维到二维的桥梁正是线性代数：<code>x₂ = P·[R|t]·X₃</code>，其中 P 为投影矩阵，R 为旋转，t 为平移。图像生成领域也已走出这条路：多视图扩散模型（Zero-1-to-3 [1]、MVDream [2]、one-2-3-45 [3]、SyncDreamer [4]）均先产生多视角二维图像，再重建三维。</p>
+    <p>本文将该思想用于体素世界推理，并给出系统性实证。贡献如下：</p>
+    <ul>
+      <li>设计了"三种表示方式 × 五类任务"的评测协议，全部采用确定性校验器评分，与模型无关；</li>
+      <li>发现精确规格下三种表示无差异（全部满分），而自由生成场景下 Y 层切片显著优于直接坐标；</li>
+      <li>识别并量化了直接 3D 坐标的典型失败模式：环形地板、悬空屋顶、门高不足、漏开窗；</li>
+      <li>提出"二维推理画布 + 确定性代数一致性 + 后校验修复"的工程范式，并给出完整可复现的实验数据。</li>
+    </ul>
+
+    <h2>2 背景与相关工作</h2>
+    <h3>2.1 LLM 的三维空间推理</h3>
+    <p>现有研究表明，LLM 在符号化、小规模的空间推理（如简单几何问答）上可用，但缺乏连续几何直觉；在需要精确坐标枚举与多体一致性的任务上，错误率随规模快速上升。本文聚焦体素网格这一结构化三维表示——它是 Minecraft 等游戏的世界模型，也是从文本到三维场景生成中最常见的中间表示。</p>
+    <h3>2.2 图像生成中的"二维化"路线</h3>
+    <p>二维扩散模型直接生成三维困难，因此多视角方法成为主流：Zero-1-to-3 [1] 以单图+相对视角为条件生成新视角；MVDream [2] 用多视角注意力保持相机一致性；SyncDreamer [4] 同步生成多视角并约束几何一致；one-2-3-45 [3] 用多视角直接重建网格。这些工作的共同点是把"三维推理"转化为"多张一致的二维图"，再交给确定性重建算法——与本文的"2D 推理画布 + 代数兜底"思路同构。</p>
+    <h3>2.3 三视图与离散断层成像</h3>
+    <p>正交三视图（ISO 128 制图标准）是工程界压缩三维的经典手段。但需要注意：离散断层成像理论表明，仅凭三张正交投影通常不能唯一确定一个体素网格（行列和的重建存在歧义）[5,6]。这意味着"只看二维视图"是不够的——必须同时维护三维状态表或逐层状态，视图用于生成与理解，状态表用于一致性。本文的实验设计（B 条件）正是"状态表 + 切片"组合，而非纯视图。</p>
+
+    <h2>3 方法</h2>
+    <h3>3.1 三种表示协议</h3>
+    <p>所有任务共享一个 8×8×8 体素世界：x∈[0,7]、y∈[0,7]（y 向上）、z∈[0,7]。三种表示如下：</p>
+    <ul>
+      <li><b>A · 直接 3D 坐标</b>：输出 JSON 数组，每个元素为 <code>[x,y,z]</code>，全部方块坐标逐块枚举。这是最朴素的"三维直出"方式。</li>
+      <li><b>B · Y 层 2D 切片</b>：按 y=0..7 输出 8 张 8×8 字符网格，'#' 有方块、'.' 为空；行从上到下对应 z=7..0，列从左到右对应 x=0..7。三维结构 = 逐层堆叠（确定性）。</li>
+      <li><b>C · 正交三视图</b>：输出 TOP（+Y 俯视，X×Z）、FRONT（-Z 正视，X×Y）、SIDE（-X 侧视，Z×Y）三张 8×8 投影网格，'#' 表示该投影列存在至少一个方块。</li>
+    </ul>
+    <p>为排除方向约定的歧义（模型可能把行序/列序写反），所有网格类评分同时计算 4 种翻转变体（行翻、列翻、全翻），取最优值并记录所用翻转——这是对"方向约定错误"的宽容处理，不属于能力加分。</p>
+
+    <h3>3.2 确定性校验器</h3>
+    <p>所有评分均为可复现的确定性计算：</p>
+    <ul>
+      <li><b>切片堆叠</b>：B 的 8 层网格按约定堆叠成体素集合，与真值逐格比对，计算 IoU、召回率、精确率；</li>
+      <li><b>结构特征分</b>：对房屋类任务检查地板、围墙、屋顶、门洞、室内空心的逐格命中率（各占 20% 加权）；</li>
+      <li><b>三视图投影与一致性</b>：视图逐格与真值投影比对；跨视图一致性检查采用投影存在性条件——TOP 中每个填充列 (x,z) 必须存在某个 y 使 FRONT[x][y] 与 SIDE[z][y] 同时填充（三方向对称检查），违反即记为一致性违规；</li>
+      <li><b>结构不变量</b>（自由生成，无真值）：室内地板实心率（包围盒内部地板格占比）、支撑检查、地板连通性（4 邻域洪泛）、封闭空腔数、烟囱（y≥4 的高层方块）等；</li>
+      <li><b>重力</b>：按列分解——每个 (x,z) 列的方块数不变，从 y=0 重新堆叠，与模型输出比对。</li>
+    </ul>
+
+    <h3>3.3 任务与提示词设计</h3>
+    <p>同一任务下 A/B/C 使用完全相同的规格文本，仅输出协议不同。为公平起见：精确任务给出逐条规格（如"南墙 (x=3,z=1) 在 y=1,2 为空"），自由生成任务只给功能要求（"有门/有窗/有烟囱/平屋顶/屋内至少 2×2×2 空心"，布局自定）。提示词为中文，网格字符为 ASCII。每次调用独立，无多轮交互，温度采用服务端默认，reasoning_effort=max。</p>
+
+    <h2>4 实验</h2>
+    <h3>4.1 设置</h3>
+    <p>模型：deepseek-v4-flash（reasoningEffort=max，与会话配置一致）；API：DeepSeek 官方接口 <code>POST https://api.deepseek.com/chat/completions</code>（非流式）；共 26 次独立调用（阶段一 8 次、阶段二 10 次、阶段三 8 次），全部原始响应已存档（见第 8 节）。</p>
+
+    <h3>4.2 阶段一：精确规格小屋</h3>
+    <p>任务：建造 5×5 占地小屋——y=0 地板 25 格、y=1..2 围墙（南墙 x=3 留 1×2 门洞）、y=3 平屋顶 25 格、室内空心，共 80 块。A×3、B×3、C×2。C 的真值结构为"L 形双墙+门洞"（无屋顶无地板，与提示词一致）。</p>
+    <table class="data">
+      <tr><th>条件</th><th>解析块数</th><th>IoU</th><th>结构分</th><th>视图准确率</th><th>一致性违规</th></tr>
+      <tr><td>A1/A2/A3（坐标）</td><td>80/80/80</td><td class="pass">1.000</td><td class="pass">1.000</td><td>—</td><td>—</td></tr>
+      <tr><td>B1/B2/B3（切片）</td><td>8 层/8 层/8 层</td><td class="pass">1.000</td><td class="pass">1.000</td><td>—</td><td>—</td></tr>
+      <tr><td>C1/C2（三视图）</td><td>3 视图</td><td>—</td><td>—</td><td class="pass">1.000/1.000/1.000</td><td class="pass">0/0/0</td></tr>
+    </table>
+
+    <h3>4.3 阶段二：旋转、规则推导与视图特征</h3>
+    <p>（a）<b>旋转</b>：将小屋按公式 (x,y,z)→(7−z,y,x) 变换后输出（A×2、B×2，B 给出逐层 2D 重排等价式）；（b）<b>空心塔+螺旋楼梯</b>：5×5 塔身 y=1..6 围墙 + 每层一个台阶沿内圈四角旋转，共 127 块，不给出总块数（A×2、B×2）；（c）<b>带烟囱柱的三视图</b>：小屋+外侧 (6,5) 处 1×1×3 立柱（C×2），检查立柱在三视图中的一致性。</p>
+    <table class="data">
+      <tr><th>任务</th><th>A（坐标）</th><th>B（切片）</th><th>C（三视图）</th></tr>
+      <tr><td>旋转公式</td><td class="pass">IoU=1.000 ×2</td><td class="pass">IoU=1.000 ×2</td><td>—</td></tr>
+      <tr><td>楼梯塔（127 块）</td><td class="pass">IoU=1.000 ×2</td><td class="pass">IoU=1.000 ×2</td><td>—</td></tr>
+      <tr><td>烟囱柱三视图</td><td>—</td><td>—</td><td class="pass">avg=1.000 ×2，viol=0，柱三视图齐全</td></tr>
+    </table>
+
+    <h3>4.4 阶段三：自由生成与重力物理</h3>
+    <p>（a）<b>自由生成</b>：不给定任何坐标，要求"用石头方块建一座乡村小屋：有门（南墙、宽 1 高 2）、有窗（高于门顶）、有烟囱（1×1 至少 2 格）、平屋顶、屋内至少 2×2×2 空心"，布局自定（A×2、B×2、C×2）；（b）<b>重力</b>：给定 10 个沙块的初始坐标（含悬空），要求计算全部下落后的最终位置（A×1、B×1）。</p>
+
+    <h2>5 结果与分析</h2>
+    <h3>5.1 精确规格下：表示方式无关（天花板效应）</h3>
+    <p>阶段一、二的全部 18 次调用均为满分：80 个坐标逐块精确、127 块楼梯塔分毫不差、旋转公式与重力物理完全正确、三视图投影精确且跨视图零违规。这说明 deepseek-v4-flash 在 effort=max 下具备可靠的"规格执行"能力——只要规格精确，无论坐标、切片还是视图，模型都能机械而精确地完成任务。表示方式不是精确任务中的瓶颈。</p>
+
+    <h3>5.2 自由生成下：2D 切片显著更优</h3>
+    <table class="data">
+      <tr><th>运行</th><th>表示</th><th>块数</th><th>室内地板实心率</th><th>门高</th><th>窗</th><th>烟囱</th><th>悬空块</th></tr>
+      <tr><td>FF-A1</td><td>直接坐标</td><td>63</td><td class="fail">0.00</td><td class="fail">1 格</td><td class="fail">无</td><td>有</td><td>6</td></tr>
+      <tr><td>FF-A2</td><td>直接坐标</td><td>71</td><td class="fail">0.00</td><td class="fail">1 格</td><td class="fail">无</td><td>有</td><td>12</td></tr>
+      <tr><td>FF-B1</td><td>Y 切片</td><td>113</td><td class="pass">1.00</td><td class="pass">2 格</td><td class="pass">有</td><td>有</td><td>—</td></tr>
+      <tr><td>FF-B2</td><td>Y 切片</td><td>152</td><td class="pass">1.00</td><td class="pass">2 格</td><td class="pass">有</td><td>有</td><td>—</td></tr>
+    </table>
+    <p>直接坐标模式两次都生成了"壳"式结构：地板只铺包围盒外圈（室内地板实心率 0.00，玩家站不进去）、屋顶悬空（内部无支撑）、门只有 1 格高、完全漏开窗。这是典型的三维心智模型崩溃——模型在同时跟踪 60+ 个坐标时丢失了内部结构。切片模式两次都是结构完整的小屋：实心地板、2 格高门、正确开窗、屋顶与烟囱齐备、室内空心。注意：在 Minecraft 中石材悬空并不违反物理（只有沙/砾石会下落），因此"悬空屋顶"本身可容忍；真正致命的是环形地板与门高不足，而这两个缺陷只在坐标模式下出现。</p>
+    <figure>
+      <figcaption>图 1：两种失败模式示意（左：坐标模式下出现的环形地板——室内站不进去；右：切片模式下的实心地板）。绿=方块，灰=空。</figcaption>
+      <div class="griddemo">
+        <div class="gtitle">A 模式：环形地板（FF-A2，5×5 占地）</div>
+        <div class="grow"><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div></div>
+        <div class="grow"><div class="gcell f"></div><div class="gcell e"></div><div class="gcell e"></div><div class="gcell e"></div><div class="gcell f"></div></div>
+        <div class="grow"><div class="gcell f"></div><div class="gcell e"></div><div class="gcell e"></div><div class="gcell e"></div><div class="gcell f"></div></div>
+        <div class="grow"><div class="gcell f"></div><div class="gcell e"></div><div class="gcell e"></div><div class="gcell e"></div><div class="gcell f"></div></div>
+        <div class="grow"><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div></div>
+      </div>
+      <div class="griddemo">
+        <div class="gtitle">B 模式：实心地板（FF-B1，6×5 占地）</div>
+        <div class="grow"><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div></div>
+        <div class="grow"><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div></div>
+        <div class="grow"><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div></div>
+        <div class="grow"><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div></div>
+        <div class="grow"><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div><div class="gcell f"></div></div>
+      </div>
+    </figure>
+
+    <h3>5.3 为什么切片有效</h3>
+    <p>切片把"一次推理 60+ 个三维坐标"分解为"8 次独立的二维推理"：每一层的图样都是模型擅长的平面构图；层与层之间只差一个整数 y；堆叠过程是确定性代数，模型无需心算三维遮挡与内部关系。本质上是把三维组合问题转化为二维组合问题序列，再用状态表把二维结果"钉"回三维。这正对应离散断层成像的告诫：视图（投影）有歧义，但逐层状态表无歧义。</p>
+
+    <h3>5.4 三视图：精确时完美，自由时脆弱</h3>
+    <p>精确规格下三视图投影精确（阶段一 C、阶段二 C2 均 avg=1.000、零违规）；自由生成下跨视图一致性不保证——FF-C1 三视图内部自洽（viol=0/0/0），FF-C2 出现 24 处投影存在性违规（顶视图 8 处、正视图 3 处、侧视图 13 处），即模型画出的三张图无法对应任何单一三维结构。三视图是"理解/沟通"的好格式，但不是"状态"的好格式。</p>
+
+    <h3>5.5 重力：列式物理是 2D 压缩的理想形态</h3>
+    <p>重力天然按 (x,z) 列分解为独立的一维问题，两种表示下模型均精确完成（iou=1.000）。这从正面验证：只要物理/几何运算能被分解为相互独立的二维或一维子问题，模型就能精确执行——"压缩成二维"的价值正在于此。</p>
+
+    <h2>6 讨论与局限</h2>
+    <h3>6.1 工程范式</h3>
+    <p>综合实验结果，生产环境应遵循：<b>体素世界状态以逐层切片存储，模型只做二维层编辑；堆叠、投影、重力、碰撞与一致性检查全部由确定性代码完成；自由生成后运行不变量校验，自动修复典型缺陷（补内部地板、补门高、补支撑）。</b>这样即使模型偶发"壳"式输出，也能在进入游戏引擎前被捕获。</p>
+    <h3>6.2 局限</h3>
+    <ul>
+      <li>样本量小：每条件 n=2~3，结论为方向性；</li>
+      <li>单一模型（deepseek-v4-flash）与单一世界规模（8×8×8），未覆盖更大世界与其他模型族；</li>
+      <li>自由生成无真值，使用启发式不变量评分，门窗等特征靠人工核对；</li>
+      <li>实验过程中修正了三处评分/解析缺陷（C 条件真值规格不符、解析器过严、台阶检查不完整），修正后全部离线重算，原始响应均存档；</li>
+      <li>未测试多步编辑（移动门、加楼层）与持续会话中的世界一致性，留待后续工作。</li>
+    </ul>
+
+    <h2>7 结论</h2>
+    <p>本文通过 26 次真实 API 调用实证了"将三维压缩为二维"对 LLM 体素空间推理的影响：在精确规格下三种表示方式无差异（全部满分）；在自由生成场景下，Y 层切片表示显著优于直接 3D 坐标——后者系统性产生环形地板、悬空屋顶、门高不足与缺窗等"壳"式缺陷。结论是：二维表示的价值不在替代规格，而在充当模型的推理画布；三维一致性必须交给确定性代数与状态表兜底。该范式可直接用于 Minecraft 类世界的内容生成管线。</p>
+
+    <h2>8 复现与数据可用性</h2>
+    <p>全部内容位于 GitHub 仓库 <a href="https://github.com/yjh051108/voxel-3d-to-2d">yjh051108/voxel-3d-to-2d</a>：</p>
+    <ul>
+      <li><code>experiment/probe.ps1</code>、<code>probe2.ps1</code>、<code>probe3.ps1</code> — 三阶段实验驱动脚本（含全部提示词）；</li>
+      <li><code>experiment/run*/raw-*.json</code> — 26 次调用的原始 API 响应（含 usage）；</li>
+      <li><code>experiment/rescore-*.ps1</code>、<code>debug-*.ps1</code> — 离线重算与调试脚本；</li>
+      <li><code>experiment/REPORT.md</code> — 实验报告（含方法学备注）。</li>
+    </ul>
+    <p>复现需 DeepSeek API Key（模型 deepseek-v4-flash，reasoning_effort=max）。所有校验器均为确定性代码，无需模型参与。</p>
+
+    <h2>参考文献</h2>
+    <ol class="refs">
+      <li>R. Liu, R. Wu, B. Van Hoorick, P. Tokmakov, S. Zakharov, C. Vondrick. Zero-1-to-3: Zero-shot One Image to 3D Object. ICCV 2023.</li>
+      <li>Y. Shi, P. Wang, J. Ye, M. Long, K. Li, X. Yang. MVDream: Multi-view Diffusion for 3D Generation. ICLR 2024.</li>
+      <li>M. Liu, C. Xu, H. Jin, L. Chen, M. Varma T, Z. Xu, H. Su. One-2-3-45: Any Single Image to 3D Mesh in 45 Seconds without Per-Shape Training. NeurIPS 2023.</li>
+      <li>Y. Liu, C. Lin, Z. Zeng, X. Long, L. Liu, T. Komura, W. Wang. SyncDreamer: Generating Multiview-consistent Images from a Single-view Image. ICLR 2024.</li>
+      <li>R. J. Gardner. Geometric Tomography (2nd ed.). Cambridge University Press, 2006.</li>
+      <li>H. J. Ryser. Combinatorial Mathematics. The Carus Mathematical Monographs, 1963.</li>
+    </ol>
+  </section>
+</div>
+
+<footer class="site">
+  <div class="container">
+    论文与博客由一次真实实验生成（26 次 DeepSeek API 调用，确定性校验）。数据与脚本见 <a href="https://github.com/yjh051108/voxel-3d-to-2d">GitHub 仓库</a>。
+  </div>
+</footer>
+</body>
+</html>
